@@ -1130,6 +1130,14 @@ vim.api.nvim_create_autocmd("FileType", {
       silent = true
     })
 
+    -- 選取範圍內每行加上編號（#118）
+    vim.keymap.set('x', '<leader>rn', renumber.number_selection, {
+      desc = '選取範圍每行加上編號',
+      buffer = true,
+      noremap = true,
+      silent = true
+    })
+
     -- 添加全文檔重新編號快捷鍵
     vim.keymap.set('n', '<leader>rN', renumber.renumber_all_sections, {
       desc = '重新編號所有章節列表',

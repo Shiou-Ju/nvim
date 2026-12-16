@@ -86,6 +86,62 @@ describe("數字列表重新編號", function()
     end)
   end)
 
+  describe("選取範圍編號 (#118)", function()
+    it("沒有編號的行加上編號，範圍外不動", function()
+      local result = press({ "top", "a", "b", "c", "bottom" }, 2, "V2j<Space>rn")
+      assert.are.same({ "top", "1. a", "2. b", "3. c", "bottom" }, result)
+    end)
+
+    it("由下往上選取結果相同，完成後離開選取模式", function()
+      local result = press({ "a", "b", "c" }, 3, "Vk<Space>rn")
+      assert.are.same({ "a", "1. b", "2. c" }, result)
+      assert.are.equal("n", vim.fn.mode())
+    end)
+
+    it("已有編號與項目符號會換成新編號，勾選框保留", function()
+      local result = press({ "3. a", "7) b", "- c", "* d", "+ e", "- [ ] f", "g" }, 1, "VG<Space>rn")
+      assert.are.same({ "1. a", "2. b", "3. c", "4. d", "5. e", "6. [ ] f", "7. g" }, result)
+    end)
+
+    it("空行後接續編號，標題後從 1 開始", function()
+      local result = press({ "a", "", "b", "### H", "c", "d" }, 1, "VG<Space>rn")
+      assert.are.same({ "1. a", "", "2. b", "### H", "1. c", "2. d" }, result)
+    end)
+
+    it("各縮排層級各自編號", function()
+      local result = press({ "a", "   x", "   y", "b", "   z" }, 1, "VG<Space>rn")
+      assert.are.same({ "1. a", "   1. x", "   2. y", "2. b", "   1. z" }, result)
+    end)
+
+    it("不改程式碼區塊，之後接續編號", function()
+      local result = press({ "a", "```", "5. keep", "```", "b" }, 1, "VG<Space>rn")
+      assert.are.same({ "1. a", "```", "5. keep", "```", "2. b" }, result)
+    end)
+
+    it("年份、小數與粗體開頭視為內文", function()
+      local result = press({ "2026. 回顧", "3.14 圓周率", "**粗體** 說明" }, 1, "VG<Space>rn")
+      assert.are.same({ "1. 2026. 回顧", "2. 3.14 圓周率", "3. **粗體** 說明" }, result)
+    end)
+
+    it("重複執行結果不變", function()
+      local once = press({ "a", "   - x", "", "b" }, 1, "VG<Space>rn")
+      local twice = press(once, 1, "VG<Space>rn")
+      assert.are.same({ "1. a", "   1. x", "", "2. b" }, once)
+      assert.are.same(once, twice)
+    end)
+
+    it("按一次 u 全部復原", function()
+      local original = { "a", "b", "- c" }
+      -- 先設定內容並切斷 undo 區塊，避免 u 連同載入內容一起復原
+      press(original, 1, "<Esc>")
+      vim.cmd('let &undolevels = &undolevels')
+      vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("ggVG<Space>rn", true, false, true), 'mx', false)
+      assert.are.same({ "1. a", "2. b", "3. c" }, get_lines())
+      vim.cmd('normal! u')
+      assert.are.same(original, get_lines())
+    end)
+  end)
+
   describe("renumber_all_sections", function()
     it("應該為每個章節獨立重新編號", function()
       local input = {

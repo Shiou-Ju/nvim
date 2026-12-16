@@ -166,6 +166,39 @@ M.renumber_all_sections = function()
   end
 end
 
+-- 去掉行首既有的編號（3. / 3)）或項目符號（- * +）
+local function strip_marker(text)
+  for _, pattern in ipairs({ "^" .. NUMBER .. "[.)]%s+", "^[-*+]%s+" }) do
+    local rest, count = text:gsub(pattern, "", 1)
+    if count > 0 then return rest end
+  end
+  return text
+end
+
+-- 替 first 到 last 的每一行加上編號；空行、標題、程式碼區塊不加
+M.number_range = function(first, last)
+  -- 從檔案開頭分類，選取範圍落在程式碼區塊內才判斷得出來
+  local lines, entries = read_buffer()
+  local counter = new_counter()
+
+  for i = first, math.min(last, #lines) do
+    local entry = entries[i]
+    if entry.kind == "heading" then
+      counter.reset()
+    elseif entry.kind == "item" or entry.kind == "text" then
+      local indent, text = lines[i]:match("^(%s*)(.*)$")
+      write_line(lines, i, indent .. counter.next(entry.width) .. ". " .. strip_marker(text))
+    end
+  end
+end
+
+-- 選取模式映射用：編號後離開選取模式
+M.number_selection = function()
+  local from, to = vim.fn.line('v'), vim.fn.line('.')
+  vim.cmd('normal! \27')
+  M.number_range(math.min(from, to), math.max(from, to))
+end
+
 -- Enter 鍵處理函數（expr 映射用）
 M.handle_enter_key = function()
   local line = vim.api.nvim_get_current_line()
