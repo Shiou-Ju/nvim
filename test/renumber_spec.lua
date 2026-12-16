@@ -1,9 +1,89 @@
+-- 用法（在 repo 根目錄）：
+--   env -u NVIM nvim --headless -i NONE -c 'Lazy! load plenary.nvim' \
+--     -c 'lua require("plenary.busted").run("test/renumber_spec.lua")'
+--
+-- 結束碼：0 全部通過、1 有項目失敗。需載入完整設定（不可加 --clean），按鍵測試才有映射可用。
+
 local renumber = require('renumber')
+
+local function set_lines(lines)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
+end
+
+local function get_lines()
+  return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+
+-- 以 markdown buffer 載入內容、游標放到指定行，再送出真實按鍵
+local function press(lines, row, keys)
+  vim.bo.filetype = 'markdown'
+  set_lines(lines)
+  vim.api.nvim_win_set_cursor(0, { row, 0 })
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(keys, true, false, true), 'mx', false)
+  vim.wait(50) -- Enter 的重新編號是延遲執行
+  return get_lines()
+end
 
 describe("數字列表重新編號", function()
   before_each(function()
     -- 為每個測試創建新的 buffer
     vim.cmd('enew!')
+  end)
+
+  -- 以下兩組用到真實按鍵，必須放在 Mock 測試之前，避免受 stub 影響
+  describe("編號範圍 (#117)", function()
+    it("<leader>rn 不影響相鄰的 h2、h3", function()
+      local result = press({
+        "## A", "3. a", "4. b", "", "### A-1", "1. c", "2. d", "", "## B", "1. e", "2. f",
+      }, 2, "<Space>rn")
+      assert.are.same({
+        "## A", "1. a", "2. b", "", "### A-1", "1. c", "2. d", "", "## B", "1. e", "2. f",
+      }, result)
+    end)
+
+    it("<leader>rn 遇到子項目仍處理整個列表，且不動子層編號", function()
+      local result = press({
+        "5. a", "6. b", "   - sub", "   4. nested", "", "   補充說明", "7. c", "9. d",
+      }, 7, "<Space>rn")
+      assert.are.same({
+        "1. a", "2. b", "   - sub", "   4. nested", "", "   補充說明", "3. c", "4. d",
+      }, result)
+    end)
+
+    it("Enter 不影響緊接在後、沒有空行的下一章節", function()
+      local result = press({ "## A", "1. a", "## B", "1. x", "2. y" }, 2, "A<CR>new<Esc>")
+      assert.are.same({ "## A", "1. a", "2. new", "## B", "1. x", "2. y" }, result)
+    end)
+
+    it("Enter 不影響同章節內被段落隔開的列表", function()
+      local result = press({ "## A", "1. a", "", "para", "", "1. x", "2. y" }, 2, "A<CR>new<Esc>")
+      assert.are.same({ "## A", "1. a", "2. new", "", "para", "", "1. x", "2. y" }, result)
+    end)
+
+    it("Enter 在縮排項目上維持相同縮排", function()
+      local result = press({ "1. a", "   1. s", "   2. t", "2. b" }, 2, "A<CR>new<Esc>")
+      assert.are.same({ "1. a", "   1. s", "   2. new", "   3. t", "2. b" }, result)
+    end)
+
+    it("Enter 在最後一個字元之前只正常換行", function()
+      local result = press({ "1. abc", "2. d" }, 1, "A<Left><CR><Esc>")
+      assert.are.same({ "1. ab", "c", "2. d" }, result)
+    end)
+
+    it("<leader>rN 不因子項目而中斷外層編號", function()
+      local result = press({ "## A", "1. a", "   - sub", "2. b", "3. c" }, 1, "<Space>rN")
+      assert.are.same({ "## A", "1. a", "   - sub", "2. b", "3. c" }, result)
+    end)
+
+    it("<leader>rN 不改程式碼區塊", function()
+      local result = press({ "3. a", "4. b", "", "```", "5. keep", "# 9", "9. keep", "```" }, 1, "<Space>rN")
+      assert.are.same({ "1. a", "2. b", "", "```", "5. keep", "# 9", "9. keep", "```" }, result)
+    end)
+
+    it("不把年份當成編號", function()
+      local result = press({ "## A", "2026. 回顧", "", "## B", "5. x" }, 1, "<Space>rN")
+      assert.are.same({ "## A", "2026. 回顧", "", "## B", "1. x" }, result)
+    end)
   end)
 
   describe("renumber_all_sections", function()
@@ -135,7 +215,7 @@ describe("數字列表重新編號", function()
 
       -- 設置模擬返回值 - "2. 第二項" 長度為 12 (UTF-8)
       api_mock.nvim_get_current_line.returns("2. 第二項")
-      api_mock.nvim_win_get_cursor.returns({2, 11})  -- 修正：0-indexed，11 對應字串末尾
+      api_mock.nvim_win_get_cursor.returns({2, 12})  -- 插入模式行尾 = 字串長度
 
       -- 執行函數
       local result = renumber.handle_enter_key()
@@ -205,12 +285,12 @@ describe("數字列表重新編號", function()
 
       -- 嵌套列表項 "  1. 子項目" 長度為 14 (UTF-8)
       api_mock.nvim_get_current_line.returns("  1. 子項目")
-      api_mock.nvim_win_get_cursor.returns({2, 13})  -- 修正：0-indexed，13 對應字串末尾
+      api_mock.nvim_win_get_cursor.returns({2, 14})  -- 插入模式行尾 = 字串長度
 
       local result = renumber.handle_enter_key()
 
-      -- 驗證生成嵌套新項目
-      assert.are.equal("<CR>  2. ", result)
+      -- 縮排由 autoindent 補上，回傳值不含縮排
+      assert.are.equal("<CR>2. ", result)
 
       -- 驗證延遲函數被調用
       assert.stub(defer_stub).was.called()
@@ -225,12 +305,12 @@ describe("數字列表重新編號", function()
 
       -- 深度嵌套列表 "    3. 深度嵌套項目" 長度為 25 (UTF-8)
       api_mock.nvim_get_current_line.returns("    3. 深度嵌套項目")
-      api_mock.nvim_win_get_cursor.returns({3, 24})  -- 修正：0-indexed，24 對應字串末尾
+      api_mock.nvim_win_get_cursor.returns({3, 25})  -- 插入模式行尾 = 字串長度
 
       local result = renumber.handle_enter_key()
 
-      -- 驗證保持相同縮排層級
-      assert.are.equal("<CR>    4. ", result)
+      -- 縮排由 autoindent 補上，回傳值不含縮排
+      assert.are.equal("<CR>4. ", result)
 
       mock.revert(api_mock)
       defer_stub:revert()
