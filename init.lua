@@ -553,7 +553,9 @@ require("lazy").setup({
       init = function()
         -- 開檔導回父 nvim；git commit 等 $EDITOR 場景 client 等宿主 buffer 關閉
         -- 才退出，git 才讀得到 COMMIT_EDITMSG（Shiou-Ju/nvim#99）
-        vim.g.unception_block_while_host_edits = true
+        -- block 模式限定剛好 1 個檔案參數，否則插件報錯並退成巢狀 nvim；
+        -- 裸跑或多檔時改走不等待的模式，一樣導回宿主（Shiou-Ju/nvim#116）
+        vim.g.unception_block_while_host_edits = (vim.fn.argc() == 1)
         -- 可選：vim.g.unception_open_buffer_in_new_tab = true
       end,
     },
