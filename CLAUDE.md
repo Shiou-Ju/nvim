@@ -131,6 +131,16 @@ vim.g.mapleader = " "  -- 空格鍵作為領導鍵
 - markdownlint 自動檢查
 ```
 
+#### 數字列表編號規則（#117，`lua/renumber.lua`）
+- `<leader>rn` 重編游標所在列表（只處理該層）、`<leader>rN` 重編全文、Enter 自動接續；三者共用同一套範圍判斷
+- 選取模式 `<leader>rn`（#118）：選取範圍每行加上編號，既有的 `3. `／`3) `／`- ` 會被換掉；
+  空行後接續、標題後從 1 開始、各縮排層級各自編號
+- 標題（任何層級）、同層或更外層的一般文字會結束列表；空行與縮排更深的內容不會
+- 程式碼區塊的內容一律不改；編號最多 3 位數，避免把 `2026. ` 當成編號
+- Enter 的縮排由 `autoindent` 補上，`handle_enter_key` 回傳值不可再加縮排（會變兩倍）
+- 回歸測試（需載入完整設定，不可加 `--clean`）：
+  `env -u NVIM nvim --headless -i NONE -c 'Lazy! load plenary.nvim' -c 'lua require("plenary.busted").run("test/renumber_spec.lua")'`
+
 - Glow 預覽回歸測試（#113）：`env -u NVIM nvim --headless -c 'luafile scripts/test_glow.lua' -c 'cquit! 2'`
   （headless 下 glow 不上色，只驗證預覽內容有出現，不驗排版）
 

@@ -1119,43 +1119,20 @@ vim.api.nvim_create_autocmd("FileType", {
    
    
    -- 添加數字列表快捷鍵
-    vim.keymap.set('i', '<CR>', function()
-      local line = vim.api.nvim_get_current_line()
-      local cursor_pos = vim.api.nvim_win_get_cursor(0)
-      local current_col = cursor_pos[2]
-      local current_line_num = cursor_pos[1]
-      
-      -- 檢查是否在數字列表項末尾
-      local list_match = line:match("^(%s*)(%d+)%.%s+(.*)")
-      if list_match and current_col >= #line then
-        local indent, num, content = line:match("^(%s*)(%d+)%.%s+(.*)")
-        
-        -- 如果內容為空，退出列表模式
-        if content == "" then
-          return "<CR>"
-        end
-        
-        -- 插入新列表項
-        local next_num = tonumber(num) + 1
-        local new_item = "<CR>" .. indent .. next_num .. ". "
-
-        -- 延遲執行重新編號，讓新行先插入
-        vim.defer_fn(function()
-          local renumber = require('renumber')
-          renumber.renumber_list_from_insertion(current_line_num + 2, indent)
-        end, 10)
-        
-        return new_item
-      end
-      
-      -- 正常行為
-      return "<CR>"
-    end, { expr = true, buffer = true })
-    
-    -- 添加手動重新編號快捷鍵（方案 B）
     local renumber = require('renumber')
+    vim.keymap.set('i', '<CR>', renumber.handle_enter_key, { expr = true, buffer = true })
+
+    -- 添加手動重新編號快捷鍵（方案 B）
     vim.keymap.set('n', '<leader>rn', renumber.renumber_entire_list, {
       desc = '重新編號當前數字列表',
+      buffer = true,
+      noremap = true,
+      silent = true
+    })
+
+    -- 選取範圍內每行加上編號（#118）
+    vim.keymap.set('x', '<leader>rn', renumber.number_selection, {
+      desc = '選取範圍每行加上編號',
       buffer = true,
       noremap = true,
       silent = true
