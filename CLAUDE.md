@@ -170,8 +170,14 @@ vim.g.mkdp_node_path = "/Users/bamboo/.nvm/versions/node/v20.16.0/bin/node"
 - ts_ls (TypeScript/JavaScript)
 - html, cssls (Web 開發)
 - jsonls (JSON)
-- marksman (Markdown LSP)
+- marksman (Markdown LSP，不自動啟動)
 ```
+
+#### marksman 不自動啟動（#121）
+- 大型筆記資料夾會讓它逾時崩潰，因此設 `autostart = false`
+- 需要跳轉或查引用時執行 `:LspStart marksman`，用完執行 `:LspStop marksman`
+- 啟動後，同專案的其他 md 會自動附加；大型資料夾仍可能崩潰
+- 未啟動時，md 裡的 `gr` 是 Vim 原生的取代字元（`gr` + 任一鍵會改字，按 `u` 復原）
 
 ### Live Server 整合
 ```lua
