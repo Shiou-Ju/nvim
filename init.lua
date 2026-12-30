@@ -857,7 +857,10 @@ require("lazy").setup({
       end
 
       -- 配置 marksman
+      -- 不自動啟動：大型筆記資料夾會讓它逾時崩潰（#121）
+      -- 需要時手動執行 :LspStart marksman，用完 :LspStop marksman
       require('lspconfig').marksman.setup({
+        autostart = false,
         on_attach = on_attach,  -- 使用您現有的 on_attach 函數
       })
 
